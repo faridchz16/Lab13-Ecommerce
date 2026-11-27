@@ -23,6 +23,19 @@ export default defineConfig([
     },
   },
   {
+    // Only src/services talks to the API: the UI layers use the services.
+    files: ['src/components/**', 'src/pages/**', 'src/hooks/**', 'src/App.jsx', 'src/main.jsx'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        paths: [{ name: 'axios', message: 'Use a service from src/services instead of axios.' }],
+        patterns: [{
+          group: ['**/apiClient', '**/apiClient.js'],
+          message: 'Use a service from src/services instead of apiClient.',
+        }],
+      }],
+    },
+  },
+  {
     // Vitest runs with `globals: true` (see vite.config.js).
     files: ['**/*.test.{js,jsx}', 'src/setupTests.js'],
     languageOptions: {

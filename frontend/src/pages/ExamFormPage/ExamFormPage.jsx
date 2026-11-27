@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { parseApiError } from '../../api/errors.js';
-import { createExam } from '../../api/exams.js';
+import { parseApiError } from '../../services/errors.js';
+import { createExam } from '../../services/examService.js';
 import ErrorMessage from '../../components/ErrorMessage/ErrorMessage.jsx';
 import './ExamFormPage.css';
 

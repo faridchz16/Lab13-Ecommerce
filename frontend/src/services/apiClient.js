@@ -8,7 +8,10 @@ import { API_BASE_URL, API_TIMEOUT_MS, API_TOKEN } from './config.js';
 const apiClient = axios.create({
   baseURL: API_BASE_URL,
   timeout: API_TIMEOUT_MS,
-  headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+  // No fixed Content-Type: Axios sends objects as JSON and lets the browser
+  // set multipart/form-data (with its boundary) for FormData. A fixed JSON
+  // type would make Axios serialize FormData to JSON and drop the image.
+  headers: { Accept: 'application/json' },
 });
 
 // DRF TokenAuthentication expects: "Authorization: Token <key>".

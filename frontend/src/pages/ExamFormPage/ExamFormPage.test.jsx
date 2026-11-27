@@ -2,10 +2,10 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createExam } from '../../api/exams.js';
+import { createExam } from '../../services/examService.js';
 import ExamFormPage from './ExamFormPage.jsx';
 
-vi.mock('../../api/exams.js', () => ({ createExam: vi.fn() }));
+vi.mock('../../services/examService.js', () => ({ createExam: vi.fn() }));
 
 const renderForm = () =>
   render(

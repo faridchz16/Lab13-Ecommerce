@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { listExams } from '../api/exams.js';
-import { parseApiError } from '../api/errors.js';
+import { listExams } from '../services/examService.js';
+import { parseApiError } from '../services/errors.js';
 
 /**
  * Loads a page of exams and exposes the three states of the request:

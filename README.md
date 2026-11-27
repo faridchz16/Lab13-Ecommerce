@@ -20,7 +20,7 @@ Este repositorio contiene **los dos lados** del laboratorio:
 flowchart LR
     subgraph Navegador["Navegador · origen http://localhost:5173"]
         Pages["pages/<br/>ExamListPage · ExamFormPage"] --> Hook["hooks/useExams"]
-        Pages --> Api["api/exams.js<br/>listExams · createExam · deleteExam"]
+        Pages --> Api["services/examService.js<br/>listExams · createExam · deleteExam"]
         Hook --> Api
         Api --> Client["services/apiClient.js<br/>instancia Axios + interceptor Token"]
     end
@@ -35,7 +35,8 @@ flowchart LR
 
 - El **navegador** es quien aplica la política del mismo origen: React (`localhost:5173`) y Django (`127.0.0.1:8000`) son orígenes distintos, por eso la API debe responder con `Access-Control-Allow-Origin`.
 - Toda dirección de la API vive en **un solo sitio** (`frontend/src/services/config.js`); ningún componente escribe URLs.
-- `parseApiError` (`frontend/src/api/errors.js`) convierte cualquier fallo de Axios en un objeto `{ kind, title, message, status, fieldErrors }` que la interfaz sabe dibujar.
+- Solo `frontend/src/services/` habla con la API (`apiClient.js` y los servicios `examService`, `productService`, `categoryService`). Componentes, páginas y hooks no pueden importar `axios` ni `apiClient`: ESLint lo impide con `no-restricted-imports`.
+- `parseApiError` (`frontend/src/services/errors.js`) convierte cualquier fallo de Axios en un objeto `{ kind, title, message, status, fieldErrors }` que la interfaz sabe dibujar.
 
 ## 2. Qué origen espera cada lado
 

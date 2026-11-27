@@ -2,10 +2,10 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { deleteExam, listExams } from '../../api/exams.js';
+import { deleteExam, listExams } from '../../services/examService.js';
 import ExamListPage from './ExamListPage.jsx';
 
-vi.mock('../../api/exams.js', () => ({
+vi.mock('../../services/examService.js', () => ({
   listExams: vi.fn(),
   deleteExam: vi.fn(),
 }));

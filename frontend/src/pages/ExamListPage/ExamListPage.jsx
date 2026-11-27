@@ -4,8 +4,8 @@ import ErrorMessage from '../../components/ErrorMessage/ErrorMessage.jsx';
 import ExamTable from '../../components/ExamTable/ExamTable.jsx';
 import Pagination from '../../components/Pagination/Pagination.jsx';
 import TableSkeleton from '../../components/TableSkeleton/TableSkeleton.jsx';
-import { parseApiError } from '../../api/errors.js';
-import { deleteExam } from '../../api/exams.js';
+import { parseApiError } from '../../services/errors.js';
+import { deleteExam } from '../../services/examService.js';
 import { useExams } from '../../hooks/useExams.js';
 import './ExamListPage.css';
 
