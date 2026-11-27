@@ -1,0 +1,17 @@
+$ cd frontend; npm test
+
+> quiz-frontend@1.0.0 test
+> vitest run
+
+
+ RUN  v5.1.0 E:/ClaudeCode/Lab13-Ecommerce/frontend
+
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+
+ Test Files  16 passed (16)
+      Tests  124 passed (124)
+   Start at  21:06:09
+   Duration  7.03s (environment 57%, tests 23%, setup 13%, import 7%, transform 1%, worker 1%)
+

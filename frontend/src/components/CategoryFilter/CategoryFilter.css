@@ -24,7 +24,9 @@
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease;
+  /* Text color animates with the background: otherwise the selected option
+     shows white text on a still-white background for a moment. */
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .category-filter__option:hover:not(:disabled) {
@@ -55,6 +57,7 @@
   color: var(--color-primary);
   font-size: 12px;
   text-align: center;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .category-filter__option--selected .category-filter__count {
@@ -79,6 +82,13 @@
   background: var(--color-danger-bg);
   color: #7a271a;
   font-size: 14px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .category-filter__option,
+  .category-filter__count {
+    transition: none;
+  }
 }
 
 /* On phones the options scroll sideways instead of taking many lines. */

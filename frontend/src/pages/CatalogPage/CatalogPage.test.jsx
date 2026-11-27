@@ -293,6 +293,24 @@ describe('CatalogPage category filter', () => {
     expect(categoryService.listAll).toHaveBeenCalledTimes(2);
   });
 
+  it('shows a single error when products and categories both fail, and retries both', async () => {
+    categoryService.listAll.mockRejectedValueOnce({ code: 'ERR_NETWORK' });
+    productService.list.mockRejectedValueOnce({ code: 'ERR_NETWORK' });
+    renderPage();
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('No se pudo conectar con la API');
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(screen.queryByRole('navigation', { name: 'Filtrar por categoría' })).not.toBeInTheDocument();
+
+    await userEvent.click(within(alert).getByRole('button', { name: 'Reintentar' }));
+
+    expect(await screen.findByText('Parlante')).toBeInTheDocument();
+    expect(await screen.findByRole('navigation', { name: 'Filtrar por categoría' })).toBeInTheDocument();
+    expect(categoryService.listAll).toHaveBeenCalledTimes(2);
+    expect(productService.list).toHaveBeenCalledTimes(2);
+  });
+
   it('shows the category error when a shared link cannot be resolved', async () => {
     categoryService.listAll.mockRejectedValueOnce({ code: 'ERR_NETWORK' });
     renderPage('/catalogo?categoria=audio');

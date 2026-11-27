@@ -110,7 +110,15 @@ function CatalogPage() {
 
   // Without a category in the URL a failed category request must not block
   // the products: the filter shows its own small error with "Reintentar".
-  const showFilter = !(slug && categoriesState.error);
+  // When the products failed too (e.g. Django is down) a single error is
+  // shown: its "Reintentar" asks again for products and categories.
+  const showFilter = !(categoriesState.error && (slug || error));
+  const retryAll = () => {
+    reload();
+    if (categoriesState.error) {
+      categoriesState.reload();
+    }
+  };
 
   return (
     <section className="catalog-page">
@@ -175,7 +183,7 @@ function CatalogPage() {
     }
     // 1) Error: takes priority, the user must know the request failed.
     if (error) {
-      return <ErrorMessage error={error} onRetry={reload} />;
+      return <ErrorMessage error={error} onRetry={retryAll} />;
     }
     // 2) Loading: nothing to show yet.
     if (isLoading && !data) {

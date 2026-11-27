@@ -78,7 +78,10 @@ describe('ProductFormPage', () => {
     renderForm();
 
     expect(screen.getByText('Sin imagen')).toBeInTheDocument();
+    expect(screen.getByText('Elegir imagen')).toHaveAttribute('for', 'image');
     await user.upload(screen.getByLabelText('Imagen'), pngFile());
+
+    expect(screen.getByText('Cambiar imagen')).toBeInTheDocument();
 
     expect(screen.getByRole('img', { name: 'Vista previa de la imagen' })).toHaveAttribute('src', 'blob:preview-1');
     expect(screen.getByText(/camara\.png/)).toBeInTheDocument();

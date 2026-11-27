@@ -128,6 +128,7 @@
 }
 
 .product-form__image-controls {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -135,9 +136,29 @@
   min-width: 0;
 }
 
-.product-form__image-controls input[type='file'] {
-  max-width: 100%;
-  font-size: 13px;
+/* Visually hidden but still focusable and announced by screen readers. */
+.product-form__file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.product-form__file-button {
+  cursor: pointer;
+}
+
+.product-form__file-input:focus-visible + .product-form__file-button {
+  outline: 2px solid #c7caff;
+  outline-offset: 2px;
+}
+
+.product-form__file-button--disabled {
+  opacity: 0.6;
+  pointer-events: none;
 }
 
 .product-form__hint {

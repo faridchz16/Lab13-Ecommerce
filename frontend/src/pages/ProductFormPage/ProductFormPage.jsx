@@ -299,12 +299,22 @@ function ProductForm({ product }) {
                 id="image"
                 name="image"
                 type="file"
+                className="product-form__file-input"
                 accept={ACCEPTED_IMAGES}
                 onChange={handleImageChange}
                 aria-invalid={Boolean(fieldErrors.image)}
                 aria-describedby={describedBy('image', 'image-hint')}
                 disabled={isSubmitting}
               />
+              {/* The native button text depends on the browser language
+                  ("Choose File"); this label opens the same input in Spanish. */}
+              <label
+                htmlFor="image"
+                className={`btn btn-secondary btn-sm product-form__file-button${isSubmitting ? ' product-form__file-button--disabled' : ''}`}
+                aria-hidden="true"
+              >
+                {previewUrl ? 'Cambiar imagen' : 'Elegir imagen'}
+              </label>
               <p id="image-hint" className="product-form__hint">
                 {imageHint(image.file, product)}
               </p>
