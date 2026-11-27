@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import ErrorMessage from '../../components/ErrorMessage/ErrorMessage.jsx';
 import { useCategories } from '../../hooks/useCategories.js';
+import { useProduct } from '../../hooks/useProduct.js';
 import { parseApiError } from '../../services/errors.js';
 import { productService } from '../../services/productService.js';
 import './ProductFormPage.css';
@@ -9,13 +10,67 @@ import './ProductFormPage.css';
 const EMPTY_FORM = { category_id: '', name: '', description: '', price: '', stock: '' };
 const ACCEPTED_IMAGES = 'image/png,image/jpeg,image/webp,image/gif';
 
+/**
+ * /catalogo/nuevo creates a product; /catalogo/:id/editar loads it with
+ * productService.get and saves it with update. Both use the same form.
+ */
 function ProductFormPage() {
+  const { id } = useParams();
+  const isEdit = Boolean(id);
+  const { product, isLoading, error, reload } = useProduct(id);
+
+  return (
+    <section className="product-form-page">
+      <header className="product-form-page__header">
+        <h1>{isEdit ? 'Editar producto' : 'Nuevo producto'}</h1>
+        <p>
+          {isEdit
+            ? `Envía un PATCH /api/products/${id}/ con los cambios (multipart/form-data si cambia la imagen).`
+            : 'Envía un POST /api/products/ (multipart/form-data si lleva imagen). La API valida los datos.'}
+        </p>
+      </header>
+
+      {isEdit && error && (
+        <>
+          <ErrorMessage error={error} onRetry={reload} />
+          <p className="product-form-page__back">
+            <Link to="/catalogo">← Volver al catálogo</Link>
+          </p>
+        </>
+      )}
+      {isEdit && isLoading && (
+        <div className="product-form card product-form-page__loading" role="status" aria-busy="true">
+          Cargando producto…
+        </div>
+      )}
+      {/* key: the form state starts from the loaded product (no effect needed). */}
+      {(!isEdit || product) && <ProductForm key={product?.id ?? 'new'} product={product} />}
+    </section>
+  );
+}
+
+/** Values of the controlled inputs. Numbers are kept as strings while typing. */
+function toFormValues(product) {
+  if (!product) {
+    return EMPTY_FORM;
+  }
+  return {
+    category_id: product.category ? String(product.category.id) : '',
+    name: product.name,
+    description: product.description ?? '',
+    price: String(product.price),
+    stock: String(product.stock),
+  };
+}
+
+function ProductForm({ product }) {
   const navigate = useNavigate();
   const categoriesState = useCategories();
   const { categories } = categoriesState;
+  const isEdit = Boolean(product);
 
   // Controlled inputs: React state is the single source of truth.
-  const [form, setForm] = useState(EMPTY_FORM);
+  const [form, setForm] = useState(() => toFormValues(product));
   // The chosen file and its local preview URL (blob:...).
   const [image, setImage] = useState({ file: null, previewUrl: null, error: null });
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -71,15 +126,20 @@ function ProductFormPage() {
     try {
       // Validation is left to the API: its 400 messages are shown under each
       // field. With an image the service sends multipart/form-data.
-      const created = await productService.create({
+      const payload = {
         ...form,
         // Omitted when empty so the API answers "La categoría es obligatoria."
         category_id: form.category_id || undefined,
+        // Editing: without a new file the current image is kept (PATCH).
         image: image.file ?? undefined,
-      });
-      navigate('/catalogo', {
-        state: { notice: { type: 'success', text: `Se creó el producto “${created.name}” (#${created.id}).` } },
-      });
+      };
+      const saved = isEdit
+        ? await productService.update(product.id, payload)
+        : await productService.create(payload);
+      const text = isEdit
+        ? `Se actualizó el producto “${saved.name}” (#${saved.id}).`
+        : `Se creó el producto “${saved.name}” (#${saved.id}).`;
+      navigate('/catalogo', { state: { notice: { type: 'success', text } } });
     } catch (err) {
       setError(parseApiError(err));
       setIsSubmitting(false);
@@ -98,13 +158,11 @@ function ProductFormPage() {
       </p>
     );
 
-  return (
-    <section className="product-form-page">
-      <header className="product-form-page__header">
-        <h1>Nuevo producto</h1>
-        <p>Envía un POST /api/products/ (multipart/form-data si lleva imagen). La API valida los datos.</p>
-      </header>
+  // New file > current image of the product > nothing.
+  const previewUrl = image.previewUrl ?? product?.image ?? null;
 
+  return (
+    <>
       {error && error.kind !== 'validation' && <ErrorMessage error={error} />}
 
       <form className="product-form card" onSubmit={handleSubmit} noValidate aria-busy={isSubmitting}>
@@ -125,7 +183,8 @@ function ProductFormPage() {
             aria-describedby={describedBy('category_id')}
             disabled={isSubmitting || !categories}
           >
-            <option value="">
+            {/* When editing there is always a category: the empty option cannot be chosen. */}
+            <option value="" disabled={isEdit}>
               {categoriesState.isLoading ? 'Cargando categorías…' : 'Selecciona una categoría'}
             </option>
             {categories?.map((category) => (
@@ -225,8 +284,11 @@ function ProductFormPage() {
           <label htmlFor="image">Imagen</label>
           <div className="product-form__image">
             <div className="product-form__preview">
-              {image.previewUrl ? (
-                <img src={image.previewUrl} alt="Vista previa de la imagen" />
+              {previewUrl ? (
+                <img
+                  src={previewUrl}
+                  alt={image.file ? 'Vista previa de la imagen' : 'Imagen actual del producto'}
+                />
               ) : (
                 <span>Sin imagen</span>
               )}
@@ -244,11 +306,11 @@ function ProductFormPage() {
                 disabled={isSubmitting}
               />
               <p id="image-hint" className="product-form__hint">
-                {image.file ? `${image.file.name} · ${formatSize(image.file.size)}` : 'PNG, JPG, WEBP o GIF. Opcional.'}
+                {imageHint(image.file, product)}
               </p>
               {image.file && (
                 <button type="button" className="btn btn-secondary btn-sm" onClick={removeImage} disabled={isSubmitting}>
-                  Quitar imagen
+                  {product?.image ? 'Mantener la imagen actual' : 'Quitar imagen'}
                 </button>
               )}
             </div>
@@ -261,12 +323,22 @@ function ProductFormPage() {
             Cancelar
           </Link>
           <button type="submit" className="btn btn-primary" disabled={isSubmitting}>
-            {isSubmitting ? 'Guardando…' : 'Guardar producto'}
+            {isSubmitting ? 'Guardando…' : isEdit ? 'Guardar cambios' : 'Guardar producto'}
           </button>
         </div>
       </form>
-    </section>
+    </>
   );
+}
+
+function imageHint(file, product) {
+  if (file) {
+    return `${file.name} · ${formatSize(file.size)}`;
+  }
+  if (product?.image) {
+    return 'Imagen actual. Elige otro archivo solo si quieres cambiarla.';
+  }
+  return 'PNG, JPG, WEBP o GIF. Opcional.';
 }
 
 function revokePreview(url) {

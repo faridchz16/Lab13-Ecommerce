@@ -7,6 +7,8 @@ import ProductGrid from '../../components/ProductGrid/ProductGrid.jsx';
 import ProductGridSkeleton from '../../components/ProductGridSkeleton/ProductGridSkeleton.jsx';
 import { useCategories } from '../../hooks/useCategories.js';
 import { useProducts } from '../../hooks/useProducts.js';
+import { parseApiError } from '../../services/errors.js';
+import { productService } from '../../services/productService.js';
 import './CatalogPage.css';
 
 // Must match CatalogPagination.page_size in backend/catalog/pagination.py.
@@ -45,6 +47,51 @@ function CatalogPage() {
     category: selectedCategory?.id ?? '',
     enabled: !isWaitingForCategory,
   });
+
+  // Deleted products disappear from the current page without a new request.
+  // The list is tied to the response it applies to, so a new page or reload
+  // starts clean without an effect.
+  const [removed, setRemoved] = useState({ data: null, ids: [] });
+  const removedIds = removed.data === data ? removed.ids : [];
+  const products = data ? data.results.filter((item) => !removedIds.includes(item.id)) : [];
+  const productCount = data ? data.count - removedIds.length : 0;
+  const [deletingId, setDeletingId] = useState(null);
+  const [deleteErrors, setDeleteErrors] = useState({});
+
+  const handleDelete = async (product) => {
+    setDeletingId(product.id);
+    setDeleteErrors((current) => {
+      const next = { ...current };
+      delete next[product.id];
+      return next;
+    });
+    setNotice(null);
+    try {
+      await productService.remove(product.id);
+      setRemoved((current) => ({
+        data,
+        ids: current.data === data ? [...current.ids, product.id] : [product.id],
+      }));
+      setNotice({ type: 'success', text: `Se eliminó el producto “${product.name}”.` });
+      // The product counts of the filter changed.
+      categoriesState.reload();
+      // The page became empty: go back one page or bring the next products.
+      if (products.length === 1) {
+        if (page > 1) {
+          goToPage(page - 1);
+        } else if (data.next) {
+          reload();
+        }
+      }
+    } catch (err) {
+      const parsed = parseApiError(err);
+      if (parsed) {
+        setDeleteErrors((current) => ({ ...current, [product.id]: parsed }));
+      }
+    } finally {
+      setDeletingId(null);
+    }
+  };
 
   const updateUrl = ({ categoria = slug, page: nextPage = 1 }) => {
     const params = {};
@@ -100,7 +147,6 @@ function CatalogPage() {
           categories={categories}
           selectedSlug={selectedCategory ? slug : ''}
           onSelect={selectCategory}
-          isLoading={categoriesState.isLoading}
           error={categoriesState.error}
           onRetry={categoriesState.reload}
         />
@@ -136,7 +182,7 @@ function CatalogPage() {
       return <ProductGridSkeleton cards={8} />;
     }
     // 3) Data: empty or with products.
-    if (data.results.length === 0) {
+    if (products.length === 0) {
       return selectedCategory ? (
         <div className="catalog-page__empty card">
           <h2>No hay productos en {selectedCategory.name}</h2>
@@ -154,10 +200,16 @@ function CatalogPage() {
     }
     return (
       <>
-        <ProductGrid products={data.results} isRefreshing={isLoading} />
+        <ProductGrid
+          products={products}
+          isRefreshing={isLoading}
+          onDelete={handleDelete}
+          deletingId={deletingId}
+          deleteErrors={deleteErrors}
+        />
         <Pagination
           page={page}
-          count={data.count}
+          count={productCount}
           pageSize={PAGE_SIZE}
           hasPrevious={Boolean(data.previous)}
           hasNext={Boolean(data.next)}

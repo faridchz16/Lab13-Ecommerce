@@ -21,6 +21,15 @@
   margin-bottom: 16px;
 }
 
+.product-form-page__loading {
+  color: var(--color-muted);
+  font-weight: 600;
+}
+
+.product-form-page__back {
+  margin: 0;
+}
+
 .product-form {
   display: flex;
   flex-direction: column;

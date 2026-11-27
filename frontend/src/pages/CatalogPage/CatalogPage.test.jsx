@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -8,7 +8,7 @@ import { productService } from '../../services/productService.js';
 import CatalogPage from './CatalogPage.jsx';
 
 vi.mock('../../services/productService.js', () => ({
-  productService: { list: vi.fn() },
+  productService: { list: vi.fn(), remove: vi.fn(), get: vi.fn() },
 }));
 vi.mock('../../services/categoryService.js', () => ({
   categoryService: { listAll: vi.fn() },
@@ -337,6 +337,159 @@ describe('CatalogPage after creating a product', () => {
   });
 });
 
+describe('CatalogPage edit and delete', () => {
+  const speaker = product(1, 'Parlante Portátil');
+  const mic = product(2, 'Micrófono USB');
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    categoryService.listAll.mockResolvedValue(CATEGORIES);
+    productService.list.mockResolvedValue(pageOf([speaker, mic]));
+  });
+
+  const card = (name) => screen.getByRole('article', { name });
+  const askDelete = (user, name) => user.click(within(card(name)).getByRole('button', { name: `Eliminar ${name}` }));
+  const confirmDelete = (user, name) =>
+    user.click(screen.getByRole('button', { name: `Confirmar eliminación de ${name}` }));
+
+  it('gives every card an edit link and a delete button', async () => {
+    renderPage();
+    await screen.findByText('Parlante Portátil');
+
+    const speakerCard = card('Parlante Portátil');
+    expect(within(speakerCard).getByRole('link', { name: 'Editar Parlante Portátil' })).toHaveAttribute(
+      'href',
+      '/catalogo/1/editar',
+    );
+    expect(within(speakerCard).getByRole('button', { name: 'Eliminar Parlante Portátil' })).toBeInTheDocument();
+  });
+
+  it('asks for confirmation inside the card before deleting', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText('Parlante Portátil');
+
+    await askDelete(user, 'Parlante Portátil');
+
+    expect(productService.remove).not.toHaveBeenCalled();
+    expect(
+      within(card('Parlante Portátil')).getByRole('button', { name: 'Confirmar eliminación de Parlante Portátil' }),
+    ).toHaveTextContent('¿Eliminar?');
+
+    await user.click(within(card('Parlante Portátil')).getByRole('button', { name: 'Cancelar' }));
+    expect(within(card('Parlante Portátil')).getByRole('button', { name: 'Eliminar Parlante Portátil' })).toBeInTheDocument();
+    expect(productService.remove).not.toHaveBeenCalled();
+  });
+
+  it('removes the card after a confirmed delete without reloading the list', async () => {
+    const user = userEvent.setup();
+    let finishDelete;
+    productService.remove.mockReturnValue(
+      new Promise((resolve) => {
+        finishDelete = resolve;
+      }),
+    );
+    renderPage();
+    await screen.findByText('Parlante Portátil');
+    expect(screen.getByText(/2 producto\(s\)/)).toBeInTheDocument();
+
+    await askDelete(user, 'Parlante Portátil');
+    await confirmDelete(user, 'Parlante Portátil');
+
+    expect(productService.remove).toHaveBeenCalledWith(1);
+    expect(within(card('Parlante Portátil')).getByRole('button', { name: 'Eliminando…' })).toBeDisabled();
+
+    finishDelete();
+
+    await waitFor(() => expect(screen.queryByRole('article', { name: 'Parlante Portátil' })).not.toBeInTheDocument());
+    expect(card('Micrófono USB')).toBeInTheDocument();
+    expect(screen.getByText('Se eliminó el producto “Parlante Portátil”.')).toBeInTheDocument();
+    expect(screen.getByText(/1 producto\(s\)/)).toBeInTheDocument();
+    expect(productService.list).toHaveBeenCalledTimes(1);
+    // The filter counts are refreshed.
+    expect(categoryService.listAll).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the card and explains the error when the delete fails', async () => {
+    const user = userEvent.setup();
+    productService.remove.mockRejectedValueOnce({
+      response: { status: 403, data: { detail: 'Usted no tiene permiso para realizar esta acción.' } },
+    });
+    productService.remove.mockResolvedValueOnce(undefined);
+    renderPage();
+    await screen.findByText('Parlante Portátil');
+
+    await askDelete(user, 'Parlante Portátil');
+    await confirmDelete(user, 'Parlante Portátil');
+
+    const alert = await within(card('Parlante Portátil')).findByRole('alert');
+    expect(alert).toHaveTextContent('No se pudo eliminar.');
+    expect(alert).toHaveTextContent('No tienes permiso para esta operación');
+    expect(alert).toHaveTextContent('Usted no tiene permiso para realizar esta acción.');
+    expect(within(card('Micrófono USB')).queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByText(/2 producto\(s\)/)).toBeInTheDocument();
+
+    // A second attempt clears the error and removes the card.
+    await askDelete(user, 'Parlante Portátil');
+    await confirmDelete(user, 'Parlante Portátil');
+    await waitFor(() => expect(screen.queryByRole('article', { name: 'Parlante Portátil' })).not.toBeInTheDocument());
+  });
+
+  it('explains a network error while deleting', async () => {
+    const user = userEvent.setup();
+    productService.remove.mockRejectedValue({ code: 'ERR_NETWORK' });
+    renderPage();
+    await screen.findByText('Micrófono USB');
+
+    await askDelete(user, 'Micrófono USB');
+    await confirmDelete(user, 'Micrófono USB');
+
+    expect(await within(card('Micrófono USB')).findByRole('alert')).toHaveTextContent('No se pudo conectar con la API');
+  });
+
+  it('goes back one page when the last card of a page is deleted', async () => {
+    const user = userEvent.setup();
+    productService.list.mockResolvedValue(pageOf([speaker], { count: 13, previous: 'http://api/' }));
+    productService.remove.mockResolvedValue(undefined);
+    renderPage('/catalogo?categoria=audio&page=2');
+    await screen.findByText('Parlante Portátil');
+
+    await askDelete(user, 'Parlante Portátil');
+    await confirmDelete(user, 'Parlante Portátil');
+
+    await waitFor(() => expect(currentUrl()).toBe('/catalogo?categoria=audio'));
+    expect(lastProductQuery()).toMatchObject({ page: 1, category: 3 });
+  });
+
+  it('brings the next products when page 1 becomes empty', async () => {
+    const user = userEvent.setup();
+    productService.list.mockResolvedValueOnce(pageOf([speaker], { count: 2, next: 'http://api/?page=2' }));
+    productService.list.mockResolvedValueOnce(pageOf([mic]));
+    productService.remove.mockResolvedValue(undefined);
+    renderPage();
+    await screen.findByText('Parlante Portátil');
+
+    await askDelete(user, 'Parlante Portátil');
+    await confirmDelete(user, 'Parlante Portátil');
+
+    expect(await screen.findByText('Micrófono USB')).toBeInTheDocument();
+    expect(productService.list).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows the empty state after deleting the only product', async () => {
+    const user = userEvent.setup();
+    productService.list.mockResolvedValue(pageOf([speaker]));
+    productService.remove.mockResolvedValue(undefined);
+    renderPage();
+    await screen.findByText('Parlante Portátil');
+
+    await askDelete(user, 'Parlante Portátil');
+    await confirmDelete(user, 'Parlante Portátil');
+
+    expect(await screen.findByText('Todavía no hay productos en el catálogo')).toBeInTheDocument();
+  });
+});
+
 describe('Catalog route', () => {
   beforeEach(() => {
     vi.resetAllMocks();
@@ -367,5 +520,18 @@ describe('Catalog route', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: 'Nuevo producto' })).toBeInTheDocument();
     expect(await screen.findByRole('option', { name: 'Audio' })).toBeInTheDocument();
+  });
+
+  it('opens the edit form at /catalogo/:id/editar', async () => {
+    productService.get.mockResolvedValue(product(1, 'Parlante Portátil'));
+    render(
+      <MemoryRouter initialEntries={['/catalogo/1/editar']}>
+        <App />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Editar producto' })).toBeInTheDocument();
+    expect(await screen.findByDisplayValue('Parlante Portátil')).toBeInTheDocument();
+    expect(productService.get).toHaveBeenCalledWith('1', expect.anything());
   });
 });

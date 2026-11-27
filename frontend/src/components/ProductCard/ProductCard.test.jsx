@@ -1,5 +1,7 @@
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
+import { describe, expect, it, vi } from 'vitest';
 import ProductCard from './ProductCard.jsx';
 
 const baseProduct = {
@@ -37,5 +39,52 @@ describe('ProductCard', () => {
   it('shows a placeholder when the product has no image', () => {
     renderCard({ image: null });
     expect(screen.getByRole('img', { name: 'Teclado Mecánico (sin imagen)' })).toHaveTextContent('T');
+  });
+
+  it('has no actions unless they are requested', () => {
+    renderCard();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  describe('with actions', () => {
+    const renderWithActions = (props = {}) => {
+      const onDelete = vi.fn();
+      render(
+        <MemoryRouter>
+          <ProductCard product={baseProduct} editPath="/catalogo/4/editar" onDelete={onDelete} {...props} />
+        </MemoryRouter>,
+      );
+      return { onDelete };
+    };
+
+    it('links to the edit page and deletes after confirming', async () => {
+      const user = userEvent.setup();
+      const { onDelete } = renderWithActions();
+
+      expect(screen.getByRole('link', { name: 'Editar Teclado Mecánico' })).toHaveAttribute('href', '/catalogo/4/editar');
+      await user.click(screen.getByRole('button', { name: 'Eliminar Teclado Mecánico' }));
+      expect(onDelete).not.toHaveBeenCalled();
+      await user.click(screen.getByRole('button', { name: 'Confirmar eliminación de Teclado Mecánico' }));
+
+      expect(onDelete).toHaveBeenCalledWith(baseProduct);
+    });
+
+    it('locks the actions while deleting', () => {
+      renderWithActions({ isDeleting: true });
+
+      expect(screen.getByRole('button', { name: 'Eliminando…' })).toBeDisabled();
+      expect(screen.getByRole('link', { name: 'Editar Teclado Mecánico' })).toHaveAttribute('aria-disabled', 'true');
+    });
+
+    it('explains a failed delete inside the card', () => {
+      renderWithActions({
+        deleteError: { kind: 'auth', title: 'No tienes permiso para esta operación', message: 'Sin credenciales.', status: 401 },
+      });
+
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'No se pudo eliminar. No tienes permiso para esta operación: Sin credenciales.',
+      );
+    });
   });
 });

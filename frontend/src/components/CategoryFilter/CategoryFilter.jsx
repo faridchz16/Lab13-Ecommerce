@@ -5,7 +5,7 @@ import './CategoryFilter.css';
  * its number of products. The categories always come from the API.
  * selectedSlug is '' for "Todas"; onSelect receives a slug or ''.
  */
-function CategoryFilter({ categories, selectedSlug, onSelect, isLoading, error, onRetry, disabled = false }) {
+function CategoryFilter({ categories, selectedSlug, onSelect, error, onRetry, disabled = false }) {
   if (error) {
     return (
       <div className="category-filter category-filter--error" role="alert">
@@ -17,7 +17,8 @@ function CategoryFilter({ categories, selectedSlug, onSelect, isLoading, error, 
     );
   }
 
-  if (isLoading || !categories) {
+  // While reloading (e.g. after a delete) the previous buttons stay visible.
+  if (!categories) {
     return (
       <div className="category-filter" aria-busy="true">
         <span className="category-filter__loading">Cargando categorías…</span>

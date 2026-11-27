@@ -13,6 +13,7 @@ function App() {
         <Route index element={<Navigate to="/exams" replace />} />
         <Route path="catalogo" element={<CatalogPage />} />
         <Route path="catalogo/nuevo" element={<ProductFormPage />} />
+        <Route path="catalogo/:id/editar" element={<ProductFormPage />} />
         <Route path="exams" element={<ExamListPage />} />
         <Route path="exams/new" element={<ExamFormPage />} />
         <Route path="*" element={<NotFoundPage />} />
