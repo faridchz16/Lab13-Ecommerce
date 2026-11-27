@@ -31,6 +31,26 @@ describe('categoryService', () => {
     expect(apiClient.get.mock.calls[0][1].params).toEqual({ page: 1 });
   });
 
+  it('lists every category following the pagination', async () => {
+    const other = { ...category, id: 4, name: 'Cámaras', slug: 'camaras' };
+    apiClient.get
+      .mockResolvedValueOnce({ data: { count: 2, next: 'http://api/categories/?page=2', results: [category] } })
+      .mockResolvedValueOnce({ data: { count: 2, next: null, results: [other] } });
+    const controller = new AbortController();
+
+    const all = await categoryService.listAll({ signal: controller.signal });
+
+    expect(all).toEqual([category, other]);
+    expect(apiClient.get).toHaveBeenNthCalledWith(1, '/categories/', {
+      params: { page: 1, page_size: 48 },
+      signal: controller.signal,
+    });
+    expect(apiClient.get).toHaveBeenNthCalledWith(2, '/categories/', {
+      params: { page: 2, page_size: 48 },
+      signal: controller.signal,
+    });
+  });
+
   it('gets one category', async () => {
     apiClient.get.mockResolvedValue({ data: category });
 

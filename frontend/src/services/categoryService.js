@@ -3,6 +3,8 @@ import { cleanParams } from './requestUtils.js';
 
 const CATEGORIES_PATH = '/categories/';
 const categoryPath = (id) => `${CATEGORIES_PATH}${id}/`;
+// Largest page the API accepts (CatalogPagination.max_page_size).
+const ALL_PAGE_SIZE = 48;
 
 /** Category endpoints of the catalog API: { id, name, slug, description, product_count }. */
 export const categoryService = {
@@ -11,6 +13,21 @@ export const categoryService = {
     const params = cleanParams({ page, search, page_size: pageSize });
     const response = await apiClient.get(CATEGORIES_PATH, { params, signal });
     return response.data;
+  },
+
+  /**
+   * Every category, following the pagination until "next" is empty. Used by
+   * the catalog filter, which must show all of them and not only page 1.
+   */
+  async listAll({ signal } = {}) {
+    const categories = [];
+    for (let page = 1; ; page += 1) {
+      const data = await categoryService.list({ page, pageSize: ALL_PAGE_SIZE, signal });
+      categories.push(...data.results);
+      if (!data.next) {
+        return categories;
+      }
+    }
   },
 
   /** GET /api/categories/:id/ */

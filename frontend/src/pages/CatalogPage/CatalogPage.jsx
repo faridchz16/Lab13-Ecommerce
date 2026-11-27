@@ -1,8 +1,10 @@
 import { useSearchParams } from 'react-router-dom';
+import CategoryFilter from '../../components/CategoryFilter/CategoryFilter.jsx';
 import ErrorMessage from '../../components/ErrorMessage/ErrorMessage.jsx';
 import Pagination from '../../components/Pagination/Pagination.jsx';
 import ProductGrid from '../../components/ProductGrid/ProductGrid.jsx';
 import ProductGridSkeleton from '../../components/ProductGridSkeleton/ProductGridSkeleton.jsx';
+import { useCategories } from '../../hooks/useCategories.js';
 import { useProducts } from '../../hooks/useProducts.js';
 import './CatalogPage.css';
 
@@ -10,34 +12,93 @@ import './CatalogPage.css';
 const PAGE_SIZE = 12;
 
 function CatalogPage() {
-  // The page lives in the URL, so a reload or a shared link keeps the view.
+  // Page and category live in the URL (?categoria=<slug>&page=2), so a reload
+  // or a shared link opens the same view. The slug is readable; the API
+  // filters by id, so the slug is resolved with the loaded categories.
   const [searchParams, setSearchParams] = useSearchParams();
   const page = Math.max(1, Number(searchParams.get('page')) || 1);
+  const slug = searchParams.get('categoria') ?? '';
 
-  const { data, isLoading, error, reload } = useProducts({ page });
+  const categoriesState = useCategories();
+  const { categories } = categoriesState;
+  const selectedCategory = slug && categories ? (categories.find((item) => item.slug === slug) ?? null) : null;
+  const isUnknownSlug = Boolean(slug && categories && !selectedCategory);
+  // With a slug in the URL, products wait until it is resolved to an id.
+  const isWaitingForCategory = Boolean(slug) && !selectedCategory;
+
+  const { data, isLoading, error, reload } = useProducts({
+    page,
+    category: selectedCategory?.id ?? '',
+    enabled: !isWaitingForCategory,
+  });
+
+  const updateUrl = ({ categoria = slug, page: nextPage = 1 }) => {
+    const params = {};
+    if (categoria) params.categoria = categoria;
+    if (nextPage > 1) params.page = String(nextPage);
+    setSearchParams(params);
+  };
+
+  // A new category always starts on page 1.
+  const selectCategory = (nextSlug) => updateUrl({ categoria: nextSlug });
 
   const goToPage = (nextPage) => {
-    setSearchParams(nextPage > 1 ? { page: String(nextPage) } : {});
+    updateUrl({ page: nextPage });
     window.scrollTo?.({ top: 0, behavior: 'smooth' });
   };
+
+  // Without a category in the URL a failed category request must not block
+  // the products: the filter shows its own small error with "Reintentar".
+  const showFilter = !(slug && categoriesState.error);
 
   return (
     <section className="catalog-page">
       <header className="catalog-page__header">
         <div>
           <h1>Catálogo</h1>
-          <p>Productos de la tienda obtenidos desde la API de Django (GET /api/products/).</p>
+          <p>
+            {selectedCategory
+              ? selectedCategory.description || `Productos de ${selectedCategory.name}.`
+              : 'Productos de la tienda obtenidos desde la API de Django (GET /api/products/).'}
+          </p>
         </div>
         <button type="button" className="btn btn-secondary" onClick={reload} disabled={isLoading}>
           ↻ Actualizar
         </button>
       </header>
 
+      {showFilter && (
+        <CategoryFilter
+          categories={categories}
+          selectedSlug={selectedCategory ? slug : ''}
+          onSelect={selectCategory}
+          isLoading={categoriesState.isLoading}
+          error={categoriesState.error}
+          onRetry={categoriesState.reload}
+        />
+      )}
+
       {renderContent()}
     </section>
   );
 
   function renderContent() {
+    // The shared link points to a category that does not exist (anymore).
+    if (isUnknownSlug) {
+      return (
+        <div className="catalog-page__empty card" role="alert">
+          <h2>No existe la categoría “{slug}”</h2>
+          <p>Puede que se haya renombrado o eliminado.</p>
+          <button type="button" className="btn btn-primary" onClick={() => selectCategory('')}>
+            Ver todos los productos
+          </button>
+        </div>
+      );
+    }
+    // The slug cannot be resolved because the categories did not load.
+    if (slug && categoriesState.error) {
+      return <ErrorMessage error={categoriesState.error} onRetry={categoriesState.reload} />;
+    }
     // 1) Error: takes priority, the user must know the request failed.
     if (error) {
       return <ErrorMessage error={error} onRetry={reload} />;
@@ -48,7 +109,15 @@ function CatalogPage() {
     }
     // 3) Data: empty or with products.
     if (data.results.length === 0) {
-      return (
+      return selectedCategory ? (
+        <div className="catalog-page__empty card">
+          <h2>No hay productos en {selectedCategory.name}</h2>
+          <p>Prueba con otra categoría.</p>
+          <button type="button" className="btn btn-primary" onClick={() => selectCategory('')}>
+            Ver todos los productos
+          </button>
+        </div>
+      ) : (
         <div className="catalog-page__empty card">
           <h2>Todavía no hay productos en el catálogo</h2>
           <p>Cuando se registren productos aparecerán aquí.</p>

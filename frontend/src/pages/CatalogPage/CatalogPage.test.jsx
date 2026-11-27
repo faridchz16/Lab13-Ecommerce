@@ -1,16 +1,25 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../../App.jsx';
+import { categoryService } from '../../services/categoryService.js';
 import { productService } from '../../services/productService.js';
 import CatalogPage from './CatalogPage.jsx';
 
 vi.mock('../../services/productService.js', () => ({
   productService: { list: vi.fn() },
 }));
+vi.mock('../../services/categoryService.js', () => ({
+  categoryService: { listAll: vi.fn() },
+}));
 
+// Names that do not exist in the app code: the filter must render what the API sends.
+const cameras = { id: 7, name: 'Cámaras', slug: 'camaras', description: 'Fotos y video.', product_count: 4 };
 const audio = { id: 3, name: 'Audio', slug: 'audio', description: '', product_count: 2 };
+const drones = { id: 9, name: 'Drones', slug: 'drones', description: '', product_count: 0 };
+const CATEGORIES = [audio, cameras, drones];
+
 const product = (id, name, overrides = {}) => ({
   id,
   name,
@@ -29,18 +38,32 @@ const pageOf = (results, { count = results.length, next = null, previous = null 
   results,
 });
 
-// Never settles: keeps the page in its loading state.
+// Never settles: keeps a request in its loading state.
 const pending = () => new Promise(() => {});
+
+function LocationDisplay() {
+  const location = useLocation();
+  return <span data-testid="location">{`${location.pathname}${location.search}`}</span>;
+}
 
 const renderPage = (entry = '/catalogo') =>
   render(
     <MemoryRouter initialEntries={[entry]}>
       <CatalogPage />
+      <LocationDisplay />
     </MemoryRouter>,
   );
 
+const currentUrl = () => screen.getByTestId('location').textContent;
+const lastProductQuery = () => productService.list.mock.calls.at(-1)[0];
+const filter = () => screen.getByRole('navigation', { name: 'Filtrar por categoría' });
+const filterButton = (name) => within(filter()).getByRole('button', { name: new RegExp(`^${name}`) });
+
 describe('CatalogPage', () => {
-  beforeEach(() => vi.resetAllMocks());
+  beforeEach(() => {
+    vi.resetAllMocks();
+    categoryService.listAll.mockResolvedValue(CATEGORIES);
+  });
 
   it('shows the skeleton while the products load', () => {
     productService.list.mockReturnValue(pending());
@@ -61,9 +84,7 @@ describe('CatalogPage', () => {
 
     const grid = await screen.findByRole('list', { name: 'Productos' });
     expect(screen.queryByText('Cargando productos…')).not.toBeInTheDocument();
-
-    const cards = within(grid).getAllByRole('article');
-    expect(cards).toHaveLength(2);
+    expect(within(grid).getAllByRole('article')).toHaveLength(2);
 
     const first = within(grid).getByRole('article', { name: 'Audífonos Bluetooth' });
     expect(within(first).getByRole('img', { name: 'Audífonos Bluetooth' })).toHaveAttribute(
@@ -78,12 +99,12 @@ describe('CatalogPage', () => {
     expect(within(second).getByText('Agotado')).toBeInTheDocument();
   });
 
-  it('asks the service for the page in the URL and cancels on unmount', async () => {
+  it('asks the service for the page in the URL and cancels on unmount', () => {
     productService.list.mockReturnValue(pending());
     const { unmount } = renderPage('/catalogo?page=2');
 
-    expect(productService.list).toHaveBeenCalledWith(expect.objectContaining({ page: 2 }));
-    const { signal } = productService.list.mock.calls.at(-1)[0];
+    expect(productService.list).toHaveBeenCalledWith(expect.objectContaining({ page: 2, category: '' }));
+    const { signal } = lastProductQuery();
     expect(signal.aborted).toBe(false);
 
     unmount();
@@ -104,7 +125,8 @@ describe('CatalogPage', () => {
     await userEvent.click(screen.getByRole('button', { name: /Siguiente/ }));
 
     expect(await screen.findByText('Micrófono USB')).toBeInTheDocument();
-    expect(productService.list).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }));
+    expect(lastProductQuery()).toMatchObject({ page: 2 });
+    expect(currentUrl()).toBe('/catalogo?page=2');
   });
 
   it('explains the error and retries the request', async () => {
@@ -152,8 +174,145 @@ describe('CatalogPage', () => {
   });
 });
 
+describe('CatalogPage category filter', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    categoryService.listAll.mockResolvedValue(CATEGORIES);
+    productService.list.mockResolvedValue(pageOf([product(1, 'Parlante')]));
+  });
+
+  it('lists "Todas" and every category from the API with its product count', async () => {
+    renderPage();
+
+    await screen.findByRole('navigation', { name: 'Filtrar por categoría' });
+    const buttons = within(filter()).getAllByRole('button');
+    expect(buttons.map((button) => button.textContent)).toEqual(['Todas6', 'Audio2', 'Cámaras4', 'Drones0']);
+    expect(filterButton('Todas')).toHaveAttribute('aria-pressed', 'true');
+    expect(filterButton('Cámaras')).toHaveAccessibleName('Cámaras, 4 productos');
+    expect(filterButton('Drones')).toHaveAccessibleName('Drones, 0 productos');
+    expect(categoryService.listAll).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a loading text until the categories arrive', () => {
+    categoryService.listAll.mockReturnValue(pending());
+    renderPage();
+
+    expect(screen.getByText('Cargando categorías…')).toBeInTheDocument();
+  });
+
+  it('asks the server for the chosen category and stores its slug in the URL', async () => {
+    renderPage();
+    await screen.findByText('Parlante');
+    productService.list.mockResolvedValueOnce(pageOf([product(20, 'Cámara Deportiva', { category: cameras })]));
+
+    await userEvent.click(filterButton('Cámaras'));
+
+    expect(await screen.findByText('Cámara Deportiva')).toBeInTheDocument();
+    expect(lastProductQuery()).toMatchObject({ category: 7, page: 1 });
+    expect(currentUrl()).toBe('/catalogo?categoria=camaras');
+    expect(filterButton('Cámaras')).toHaveAttribute('aria-pressed', 'true');
+    expect(filterButton('Todas')).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByText('Fotos y video.')).toBeInTheDocument();
+  });
+
+  it('opens a shared link filtered without requesting all products first', async () => {
+    renderPage('/catalogo?categoria=audio');
+
+    expect(await screen.findByText('Parlante')).toBeInTheDocument();
+    expect(productService.list).toHaveBeenCalledTimes(1);
+    expect(lastProductQuery()).toMatchObject({ category: 3, page: 1 });
+    expect(filterButton('Audio')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('goes back to every product with "Todas"', async () => {
+    renderPage('/catalogo?categoria=audio');
+    await screen.findByText('Parlante');
+
+    await userEvent.click(filterButton('Todas'));
+
+    expect(currentUrl()).toBe('/catalogo');
+    expect(lastProductQuery()).toMatchObject({ category: '', page: 1 });
+  });
+
+  it('starts on page 1 when the category changes', async () => {
+    renderPage('/catalogo?page=3');
+    await screen.findByText('Parlante');
+
+    await userEvent.click(filterButton('Audio'));
+
+    expect(currentUrl()).toBe('/catalogo?categoria=audio');
+    expect(lastProductQuery()).toMatchObject({ category: 3, page: 1 });
+  });
+
+  it('keeps the category when paginating', async () => {
+    productService.list.mockResolvedValue(
+      pageOf([product(1, 'Parlante')], { count: 30, next: 'http://api/?page=2' }),
+    );
+    renderPage('/catalogo?categoria=camaras');
+    await screen.findByText('Parlante');
+
+    await userEvent.click(screen.getByRole('button', { name: /Siguiente/ }));
+
+    expect(currentUrl()).toBe('/catalogo?categoria=camaras&page=2');
+    expect(lastProductQuery()).toMatchObject({ category: 7, page: 2 });
+  });
+
+  it('shows the empty state of a category without products', async () => {
+    productService.list.mockResolvedValue(pageOf([]));
+    renderPage('/catalogo?categoria=drones');
+
+    expect(await screen.findByText('No hay productos en Drones')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Ver todos los productos' }));
+    expect(currentUrl()).toBe('/catalogo');
+  });
+
+  it('explains an unknown category slug and does not request products', async () => {
+    renderPage('/catalogo?categoria=no-existe');
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('No existe la categoría “no-existe”');
+    expect(productService.list).not.toHaveBeenCalled();
+
+    await userEvent.click(within(alert).getByRole('button', { name: 'Ver todos los productos' }));
+
+    expect(await screen.findByText('Parlante')).toBeInTheDocument();
+    expect(lastProductQuery()).toMatchObject({ category: '' });
+  });
+
+  it('still shows the products when the categories fail, and retries them', async () => {
+    categoryService.listAll.mockRejectedValueOnce({ response: { status: 500, data: {} } });
+    renderPage();
+
+    expect(await screen.findByText('Parlante')).toBeInTheDocument();
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('No se pudieron cargar las categorías');
+
+    await userEvent.click(within(alert).getByRole('button', { name: 'Reintentar' }));
+
+    expect(await screen.findByRole('navigation', { name: 'Filtrar por categoría' })).toBeInTheDocument();
+    expect(categoryService.listAll).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows the category error when a shared link cannot be resolved', async () => {
+    categoryService.listAll.mockRejectedValueOnce({ code: 'ERR_NETWORK' });
+    renderPage('/catalogo?categoria=audio');
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('No se pudo conectar con la API');
+    expect(productService.list).not.toHaveBeenCalled();
+
+    await userEvent.click(within(alert).getByRole('button', { name: 'Reintentar' }));
+
+    expect(await screen.findByText('Parlante')).toBeInTheDocument();
+    expect(lastProductQuery()).toMatchObject({ category: 3 });
+  });
+});
+
 describe('Catalog route', () => {
-  beforeEach(() => vi.resetAllMocks());
+  beforeEach(() => {
+    vi.resetAllMocks();
+    categoryService.listAll.mockResolvedValue(CATEGORIES);
+  });
 
   it('is reachable from the "Catálogo" link in the header', async () => {
     productService.list.mockResolvedValue(pageOf([product(1, 'Parlante')]));

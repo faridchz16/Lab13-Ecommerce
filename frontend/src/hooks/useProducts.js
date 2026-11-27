@@ -5,8 +5,10 @@ import { productService } from '../services/productService.js';
 /**
  * Loads a page of products from the catalog and exposes the three states of
  * the request: isLoading (loading), data (success) and error (failure).
+ * With enabled=false no request is sent and the hook stays loading; the
+ * catalog uses it while the category slug of the URL is not resolved yet.
  */
-export function useProducts({ page = 1, search = '', category = '' } = {}) {
+export function useProducts({ page = 1, search = '', category = '', enabled = true } = {}) {
   const [reloadKey, setReloadKey] = useState(0);
   // Outcome of the last finished request, tagged with the key it answered.
   const [result, setResult] = useState({ key: null, data: null, error: null });
@@ -17,6 +19,9 @@ export function useProducts({ page = 1, search = '', category = '' } = {}) {
   const isLoading = result.key !== requestKey;
 
   useEffect(() => {
+    if (!enabled) {
+      return undefined;
+    }
     // Aborting on cleanup cancels the HTTP request when the page unmounts or
     // the params change, so an old answer never overwrites a newer one.
     const controller = new AbortController();
@@ -33,7 +38,7 @@ export function useProducts({ page = 1, search = '', category = '' } = {}) {
       });
 
     return () => controller.abort();
-  }, [page, search, category, requestKey]);
+  }, [page, search, category, enabled, requestKey]);
 
   const reload = useCallback(() => setReloadKey((key) => key + 1), []);
 
