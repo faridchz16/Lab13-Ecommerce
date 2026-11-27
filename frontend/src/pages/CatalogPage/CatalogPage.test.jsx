@@ -308,6 +308,35 @@ describe('CatalogPage category filter', () => {
   });
 });
 
+describe('CatalogPage after creating a product', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    categoryService.listAll.mockResolvedValue(CATEGORIES);
+    productService.list.mockResolvedValue(pageOf([product(31, 'Cámara Deportiva')]));
+  });
+
+  it('links to the new product form', async () => {
+    renderPage();
+    expect(screen.getByRole('link', { name: '+ Nuevo producto' })).toHaveAttribute('href', '/catalogo/nuevo');
+  });
+
+  it('shows the notice sent by the form once and lets the user close it', async () => {
+    render(
+      <MemoryRouter
+        initialEntries={[{ pathname: '/catalogo', state: { notice: { type: 'success', text: 'Se creó el producto “Cámara Deportiva” (#31).' } } }]}
+      >
+        <CatalogPage />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText('Se creó el producto “Cámara Deportiva” (#31).')).toBeInTheDocument();
+    expect(await screen.findByText('Cámara Deportiva')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Cerrar aviso' }));
+    expect(screen.queryByText(/Se creó el producto/)).not.toBeInTheDocument();
+  });
+});
+
 describe('Catalog route', () => {
   beforeEach(() => {
     vi.resetAllMocks();
@@ -327,5 +356,16 @@ describe('Catalog route', () => {
     expect(link).toHaveClass('active');
     expect(screen.getByRole('heading', { level: 1, name: 'Catálogo' })).toBeInTheDocument();
     expect(await screen.findByText('Parlante')).toBeInTheDocument();
+  });
+
+  it('opens the product form at /catalogo/nuevo', async () => {
+    render(
+      <MemoryRouter initialEntries={['/catalogo/nuevo']}>
+        <App />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Nuevo producto' })).toBeInTheDocument();
+    expect(await screen.findByRole('option', { name: 'Audio' })).toBeInTheDocument();
   });
 });

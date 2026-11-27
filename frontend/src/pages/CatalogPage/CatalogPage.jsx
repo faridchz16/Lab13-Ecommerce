@@ -1,4 +1,5 @@
-import { useSearchParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import CategoryFilter from '../../components/CategoryFilter/CategoryFilter.jsx';
 import ErrorMessage from '../../components/ErrorMessage/ErrorMessage.jsx';
 import Pagination from '../../components/Pagination/Pagination.jsx';
@@ -18,6 +19,19 @@ function CatalogPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const page = Math.max(1, Number(searchParams.get('page')) || 1);
   const slug = searchParams.get('categoria') ?? '';
+
+  // A notice can arrive from the product form through the router state.
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [notice, setNotice] = useState(location.state?.notice ?? null);
+
+  // Consume the router state once: otherwise the browser keeps it in the
+  // history entry and the notice reappears after a manual reload.
+  useEffect(() => {
+    if (location.state?.notice) {
+      navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+    }
+  }, [location, navigate]);
 
   const categoriesState = useCategories();
   const { categories } = categoriesState;
@@ -62,10 +76,24 @@ function CatalogPage() {
               : 'Productos de la tienda obtenidos desde la API de Django (GET /api/products/).'}
           </p>
         </div>
-        <button type="button" className="btn btn-secondary" onClick={reload} disabled={isLoading}>
-          ↻ Actualizar
-        </button>
+        <div className="catalog-page__actions">
+          <button type="button" className="btn btn-secondary" onClick={reload} disabled={isLoading}>
+            ↻ Actualizar
+          </button>
+          <Link className="btn btn-primary" to="/catalogo/nuevo">
+            + Nuevo producto
+          </Link>
+        </div>
       </header>
+
+      {notice && (
+        <div className="catalog-page__flash" role="status">
+          <span>{notice.text}</span>
+          <button type="button" onClick={() => setNotice(null)} aria-label="Cerrar aviso">
+            ×
+          </button>
+        </div>
+      )}
 
       {showFilter && (
         <CategoryFilter
