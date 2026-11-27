@@ -1,0 +1,27 @@
+.catalog-page__header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.catalog-page__header h1 {
+  font-size: 26px;
+}
+
+.catalog-page__header p {
+  margin: 6px 0 0;
+  color: var(--color-muted);
+  font-size: 14px;
+}
+
+.catalog-page__empty {
+  padding: 36px;
+  text-align: center;
+}
+
+.catalog-page__empty p {
+  color: var(--color-muted);
+}

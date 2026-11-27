@@ -40,6 +40,7 @@
 
 .layout__nav {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
 }
 
@@ -74,4 +75,16 @@
   color: var(--color-muted);
   font-size: 12px;
   text-align: center;
+}
+
+@media (max-width: 600px) {
+  .layout__header,
+  .layout__footer {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .layout__main {
+    padding: 20px 16px;
+  }
 }

@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import Layout from './components/Layout/Layout.jsx';
+import CatalogPage from './pages/CatalogPage/CatalogPage.jsx';
 import ExamFormPage from './pages/ExamFormPage/ExamFormPage.jsx';
 import ExamListPage from './pages/ExamListPage/ExamListPage.jsx';
 import NotFoundPage from './pages/NotFoundPage/NotFoundPage.jsx';
@@ -9,6 +10,7 @@ function App() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<Navigate to="/exams" replace />} />
+        <Route path="catalogo" element={<CatalogPage />} />
         <Route path="exams" element={<ExamListPage />} />
         <Route path="exams/new" element={<ExamFormPage />} />
         <Route path="*" element={<NotFoundPage />} />

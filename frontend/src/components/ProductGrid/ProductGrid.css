@@ -1,0 +1,30 @@
+/* 1 column on phones, 2 on small tablets, up to 4 on desktop. */
+.product-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  transition: opacity 0.15s ease;
+}
+
+.product-grid > li {
+  display: flex;
+}
+
+.product-grid > li > * {
+  flex: 1;
+}
+
+.product-grid--refreshing {
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+@media (max-width: 520px) {
+  .product-grid {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+}

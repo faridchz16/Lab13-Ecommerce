@@ -14,6 +14,7 @@ function Layout() {
           </div>
         </div>
         <nav className="layout__nav">
+          <NavLink to="/catalogo">Catálogo</NavLink>
           <NavLink to="/exams" end>
             Exámenes
           </NavLink>

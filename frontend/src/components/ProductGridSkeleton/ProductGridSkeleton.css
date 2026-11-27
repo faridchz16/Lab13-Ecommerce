@@ -1,0 +1,47 @@
+.product-grid-skeleton__label {
+  display: block;
+  margin-bottom: 12px;
+  color: var(--color-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.product-grid-skeleton__card {
+  overflow: hidden;
+}
+
+.product-grid-skeleton__body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px 18px;
+}
+
+.product-grid-skeleton__block {
+  height: 14px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--color-skeleton) 0%, #f6f7fb 50%, var(--color-skeleton) 100%);
+  background-size: 200% 100%;
+  animation: product-skeleton-shimmer 1.2s ease-in-out infinite;
+}
+
+.product-grid-skeleton__media {
+  height: auto;
+  aspect-ratio: 3 / 2;
+  border-radius: 0;
+}
+
+@keyframes product-skeleton-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .product-grid-skeleton__block {
+    animation: none;
+  }
+}

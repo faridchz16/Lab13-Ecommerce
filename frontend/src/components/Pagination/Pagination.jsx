@@ -1,12 +1,21 @@
 import './Pagination.css';
 
 /** Navigation over the DRF PageNumberPagination envelope. */
-function Pagination({ page, count, pageSize, hasPrevious, hasNext, onChange, disabled = false }) {
+function Pagination({
+  page,
+  count,
+  pageSize,
+  hasPrevious,
+  hasNext,
+  onChange,
+  disabled = false,
+  itemLabel = 'examen(es)',
+}) {
   const totalPages = Math.max(1, Math.ceil(count / pageSize));
   return (
     <nav className="pagination" aria-label="Paginación">
       <span>
-        Página <strong>{page}</strong> de <strong>{totalPages}</strong> · {count} examen(es)
+        Página <strong>{page}</strong> de <strong>{totalPages}</strong> · {count} {itemLabel}
       </span>
       <div className="pagination__buttons">
         <button
