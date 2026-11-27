@@ -12,7 +12,7 @@ class CategorySerializer(serializers.ModelSerializer):
         model = Category
         fields = ['id', 'name', 'slug', 'description', 'product_count']
 
-    def get_product_count(self, category):
+    def get_product_count(self, category) -> int:
         # 1. Annotated by CategoryViewSet (one query for the whole page).
         annotated = getattr(category, 'product_total', None)
         if annotated is not None:
