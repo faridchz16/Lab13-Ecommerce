@@ -1,5 +1,5 @@
 import { NavLink, Outlet } from 'react-router-dom';
-import { API_BASE_URL } from '../../api/config.js';
+import { API_BASE_URL } from '../../services/config.js';
 import './Layout.css';
 
 function Layout() {

@@ -1,4 +1,4 @@
-import apiClient from './client.js';
+import apiClient from '../services/apiClient.js';
 
 const EXAMS_PATH = '/exams/';
 

@@ -22,7 +22,7 @@ flowchart LR
         Pages["pages/<br/>ExamListPage · ExamFormPage"] --> Hook["hooks/useExams"]
         Pages --> Api["api/exams.js<br/>listExams · createExam · deleteExam"]
         Hook --> Api
-        Api --> Client["api/client.js<br/>instancia Axios + interceptor Token"]
+        Api --> Client["services/apiClient.js<br/>instancia Axios + interceptor Token"]
     end
     Client -- "GET/POST/DELETE /api/exams/<br/>Origin: http://localhost:5173<br/>Authorization: Token …" --> Cors
     subgraph Django["Django · http://127.0.0.1:8000"]
@@ -34,7 +34,7 @@ flowchart LR
 ```
 
 - El **navegador** es quien aplica la política del mismo origen: React (`localhost:5173`) y Django (`127.0.0.1:8000`) son orígenes distintos, por eso la API debe responder con `Access-Control-Allow-Origin`.
-- Toda dirección de la API vive en **un solo sitio** (`frontend/src/api/config.js`); ningún componente escribe URLs.
+- Toda dirección de la API vive en **un solo sitio** (`frontend/src/services/config.js`); ningún componente escribe URLs.
 - `parseApiError` (`frontend/src/api/errors.js`) convierte cualquier fallo de Axios en un objeto `{ kind, title, message, status, fieldErrors }` que la interfaz sabe dibujar.
 
 ## 2. Qué origen espera cada lado

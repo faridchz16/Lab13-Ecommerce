@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { API_BASE_URL, API_TOKEN } from './config.js';
+import { API_BASE_URL, API_TIMEOUT_MS, API_TOKEN } from './config.js';
 
 /**
  * Shared Axios instance. Every request of the app goes through it, so the
@@ -7,7 +7,7 @@ import { API_BASE_URL, API_TOKEN } from './config.js';
  */
 const apiClient = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 8000,
+  timeout: API_TIMEOUT_MS,
   headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
 });
 
