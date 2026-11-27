@@ -3,7 +3,7 @@
 [![CI](https://github.com/faridchz16/Lab13-Ecommerce/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/faridchz16/Lab13-Ecommerce/actions/workflows/ci.yml)
 
 **Curso:** Desarrollo de Aplicaciones Empresariales (4-C24-A) · **Semana:** 13 · **Docente:** Michael Montgomery Rosell
-**Alumno:** Farid Chávez Campos · Parte del proyecto del Lab 12 (Alonso Abad Mejia y Farid Chávez Campos), cuya documentación sigue más abajo.
+**Alumnos:** Farid Chávez Campos y Jordan Abad Mejía · Parte del proyecto del Lab 12 (Alonso Abad Mejia y Farid Chávez Campos), cuya documentación sigue más abajo.
 
 El laboratorio construye la estructura principal de una tienda en línea **sin romper la aplicación de cuestionarios del Lab 12**: el backend suma la app `catalog` (categorías y productos con imagen) y el cliente React suma el catálogo con filtro por categoría, alta, edición y borrado de productos.
 
