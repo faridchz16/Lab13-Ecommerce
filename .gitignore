@@ -5,6 +5,7 @@ __pycache__/
 *.sqlite3
 agent_audit.jsonl
 backend/.env
+backend/media/
 
 # Node / React
 node_modules/
