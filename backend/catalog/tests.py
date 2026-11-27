@@ -1,5 +1,3 @@
-import shutil
-import tempfile
 from decimal import Decimal
 from io import BytesIO, StringIO
 from pathlib import Path
@@ -9,7 +7,7 @@ from django.core.exceptions import ValidationError
 from django.core.management import call_command
 from django.db import IntegrityError, transaction
 from django.db.models import ProtectedError
-from django.test import TestCase, override_settings
+from django.test import TestCase
 from PIL import Image
 
 from catalog.management.commands.seed_catalog import (
@@ -19,23 +17,7 @@ from catalog.management.commands.seed_catalog import (
     strip_accents,
 )
 from catalog.models import Category, Product
-
-
-class TempMediaMixin:
-    """Write uploaded files to a temporary MEDIA_ROOT that is removed afterwards."""
-
-    @classmethod
-    def setUpClass(cls):
-        cls._media_root = tempfile.mkdtemp(prefix='catalog-tests-')
-        cls._media_override = override_settings(MEDIA_ROOT=cls._media_root)
-        cls._media_override.enable()
-        super().setUpClass()
-
-    @classmethod
-    def tearDownClass(cls):
-        super().tearDownClass()
-        cls._media_override.disable()
-        shutil.rmtree(cls._media_root, ignore_errors=True)
+from catalog.testing import TempMediaMixin
 
 
 class CategoryModelTests(TestCase):
